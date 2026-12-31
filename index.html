@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sport 15 minutes</title>
+<style>
+:root{--bg:#fff7ee;--card:#fff;--ink:#2b2340;--mut:#6f6785;--a:#6d4aff;--b:#ff7a59;--ok:#1fa97a;--line:#eadfd3}
+@media (prefers-color-scheme:dark){:root{--bg:#17132a;--card:#231e3b;--ink:#f4f1ff;--mut:#aea6c8;--line:#383055}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:460px;padding:20px 16px 32px}
+h1{margin:0;font-size:1.9rem}h2{font-size:1.05rem;margin:18px 0 8px}
+p{margin:6px 0;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-top:14px}
+button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:14px 18px;cursor:pointer;background:var(--line);color:var(--ink)}
+button.go{background:var(--a);color:#fff;width:100%;font-size:1.25rem;margin-top:14px}
+.row{display:flex;gap:8px}.row button{flex:1}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<section id="home">
+<style>
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.day{border-radius:12px;background:var(--bg);padding:6px 0;font-size:.75rem;color:var(--mut)}
+.day b{display:block;font-size:1.2rem;color:var(--ink)}
+.day.today{outline:2px solid var(--b)}
+.pick button{font-size:.9rem;padding:12px 6px}
+.pick button[aria-pressed=true]{background:var(--b);color:#fff}
+ol{margin:8px 0 0;padding-left:22px}
+</style>
+<h1>Salut 👋</h1>
+<p>15 minutes pour bouger. Prête ?</p>
+<div class="card"><div class="week" id="week"></div><p id="streak"></p></div>
+<h2>Ta séance du jour</h2>
+<div class="row pick" id="pick"></div>
+<div class="card"><b>3 min</b> échauffement · <b>9 min</b> de défis (2 tours) · <b>3 min</b> retour au calme<ol id="list"></ol></div>
+<button class="go" id="start">▶ C'est parti !</button>
+<p>Fais de la place autour de toi, prends une bouteille d'eau et préviens un adulte. Si tu as mal ou la tête qui tourne, tu arrêtes et tu le dis.</p>
+</section>
+
+<section id="play" hidden>
+<style>
+#phase{font-weight:800;color:var(--a);text-transform:uppercase;letter-spacing:.06em;font-size:.8rem}
+#name{font-size:1.7rem;margin:4px 0}
+#fig{display:block;width:100%;max-height:260px}
+#fig polyline{fill:none;stroke:var(--a);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+#fig circle{fill:var(--b)}
+#time{font-size:4.2rem;font-weight:900;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
+.bar{height:12px;background:var(--line);border-radius:9px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--ok);width:0}
+.rest #time{color:var(--ok)}
+</style>
+<div id="phase"></div>
+<h2 id="name"></h2>
+<p id="tip"></p>
+<div class="card"><svg id="fig" viewBox="0 0 200 200" role="img" aria-label="Démonstration du mouvement"><line x1="10" y1="188" x2="190" y2="188" stroke="var(--line)" stroke-width="4"/><g id="body"></g></svg></div>
+<div id="time"></div>
+<div class="bar"><i id="prog"></i></div>
+<p id="next"></p>
+<div class="row"><button id="pause">⏸ Pause</button><button id="skip">⏭ Passer</button><button id="quit">✖ Quitter</button></div>
+<button id="sound" style="width:100%;margin-top:8px">🔊 Son activé</button>
+</section>
+
+<section id="end" hidden style="text-align:center">
+<div style="font-size:5rem">🏆</div>
+<h1>Bravo !</h1>
+<p id="endtxt"></p>
+<button class="go" id="back">Retour</button>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+// Pose = [tête, cou, hanches, coudeG, mainG, coudeD, mainD, genouG, piedG, genouD, piedD]
+const P=s=>s.split(' ').map(p=>p.split(',').map(Number));
+const stand=P('100,42 100,62 100,112 84,82 78,108 116,82 122,108 90,148 86,186 110,148 114,186');
+const mod=(o,b=stand)=>b.map((p,i)=>o[i]?P(o[i])[0]:p);
+const squat=P('100,72 100,92 100,138 76,104 66,86 124,104 134,86 68,148 76,186 132,148 124,186');
+const plank=P('38,112 55,122 112,142 52,152 52,186 62,152 64,186 140,160 172,186 144,162 178,186');
+const lie=P('32,172 50,176 112,178 70,184 94,186 68,186 92,186 138,138 156,186 144,140 164,186');
+const armsUp=mod({3:'74,48',4:'70,14',5:'126,48',6:'130,14'});
+const star=mod({3:'72,52',4:'52,30',5:'128,52',6:'148,30',7:'76,146',8:'56,186',9:'124,146',10:'144,186'});
+const A={
+ march:[mod({7:'78,124',8:'82,156',3:'86,84',4:'104,86'}),mod({9:'122,124',10:'118,156',5:'114,84',6:'96,86'}),700],
+ jacks:[stand,star,550],
+ circles:[mod({3:'70,62',4:'40,56',5:'130,62',6:'160,56'}),mod({3:'70,66',4:'42,76',5:'130,66',6:'158,76'}),400],
+ reach:[stand,armsUp,1200],
+ twist:[mod({3:'76,76',4:'110,82',5:'130,72',6:'150,66'}),mod({3:'70,72',4:'50,66',5:'124,76',6:'90,82'}),800],
+ kicks:[mod({7:'94,146',8:'104,166'}),mod({9:'106,146',10:'96,166'}),350],
+ squat:[stand,squat,1100],
+ knees:[mod({7:'74,110',8:'80,142',5:'114,78',6:'100,60'}),mod({9:'126,110',10:'120,142',3:'86,78',4:'100,60'}),350],
+ lunge:[stand,P('100,68 100,88 100,136 84,108 92,132 116,108 108,132 62,146 56,186 120,178 162,184'),1200],
+ plank:[plank,mod({2:'112,138'},plank),1200],
+ pushup:[P('42,108 58,118 108,148 54,150 52,186 66,150 66,186 140,184 166,160 146,184 172,160'),P('42,150 58,156 110,170 76,160 52,186 84,166 66,186 140,184 166,160 146,184 172,160'),1100],
+ bridge:[lie,mod({1:'52,174',2:'108,140'},lie),1100],
+ skater:[P('78,56 80,74 86,120 62,92 58,116 104,86 124,80 70,150 66,186 114,148 134,162'),P('122,56 120,74 114,120 96,86 76,80 138,92 142,116 86,148 66,162 130,150 134,186'),700],
+ climber:[mod({7:'100,166',8:'104,184'},plank),mod({9:'100,166',10:'106,186'},plank),450],
+ balance:[mod({3:'70,66',4:'42,62',5:'130,66',6:'158,62',9:'134,132',10:'104,148'}),mod({3:'70,60',4:'42,52',5:'130,60',6:'158,52',9:'134,132',10:'104,148'}),1500],
+ toes:[stand,P('112,150 102,134 88,108 108,156 112,180 114,154 120,178 90,148 86,186 100,148 112,186'),2000],
+ breathe:[stand,armsUp,3000]
+};
+const E=(n,a,t)=>({n,a,t});
+const WARM=[E('Marche sur place','march','Lève bien les genoux.'),E('Cercles de bras','circles','Petits cercles, puis de plus en plus grands.'),E('Rotations du buste','twist','Tourne doucement à gauche et à droite.'),E('Talons-fesses','kicks','Petit trot sur place.'),E('Vers le plafond','reach','Grandis-toi le plus possible.'),E('Pantin tranquille','jacks','Commence doucement.')];
+const S=[
+ {k:'⚡ Énergie',x:[E('Pantins','jacks','Atterris en douceur.'),E('La chaise invisible','squat','Fesses en arrière, dos droit.'),E('Genoux hauts','knees','Cours sur place !'),E('Le pont','bridge','Allongée sur le dos, monte les fesses.'),E('Le patineur','skater','Saute d’un pied sur l’autre.'),E('La planche','plank','Dos plat. Tu peux poser les genoux.')]},
+ {k:'💪 Force',x:[E('Squats','squat','Pieds écartés comme les épaules.'),E('Pompes sur les genoux','pushup','Descends doucement.'),E('Fentes','lunge','Change de jambe à chaque fois.'),E('La planche','plank','Respire ! Genoux au sol si besoin.'),E('Le pont','bridge','Serre les fesses en haut.'),E('Le grimpeur','climber','Ramène un genou, puis l’autre.')]},
+ {k:'🦩 Agilité',x:[E('Le flamant rose','balance','Tiens sur un pied, change à mi-temps.'),E('Le patineur','skater','Le plus léger possible.'),E('Fentes','lunge','Garde le buste droit.'),E('Talons-fesses','kicks','Vite et léger.'),E('Rotations du buste','twist','Les pieds ne bougent pas.'),E('Pantins','jacks','Suis le rythme.')]}
+];
+const COOL=[E('Marche lente','march','Ralentis petit à petit.'),E('Touche tes pieds','toes','Sans forcer, jambes souples.'),E('Étire-toi vers le ciel','reach','Comme au réveil.'),E('Rotations douces','twist','Laisse tes bras se balancer.'),E('L’équilibre calme','balance','Fixe un point devant toi.'),E('Grande respiration','breathe','Inspire en montant, souffle en descendant.')];
+
+let sel=new Date().getDay()%3, steps, i, left, end, paused, timer, sound=true, lock;
+const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+let done=[];try{done=JSON.parse(localStorage.getItem('sport-done'))||[]}catch(e){}
+
+function home(){
+ const now=new Date(),mon=new Date(now);mon.setDate(now.getDate()-(now.getDay()+6)%7);
+ $('week').innerHTML=[...'LMMJVSD'].map((l,n)=>{const d=new Date(mon);d.setDate(mon.getDate()+n);return `<div class="day${key(d)==key(now)?' today':''}">${l}<b>${done.includes(key(d))?'⭐':'·'}</b></div>`}).join('');
+ let c=0,d=new Date();if(!done.includes(key(d)))d.setDate(d.getDate()-1);
+ while(done.includes(key(d))){c++;d.setDate(d.getDate()-1)}
+ $('streak').textContent=c?`🔥 ${c} jour${c>1?'s':''} d'affilée · ${done.length} étoile${done.length>1?'s':''} en tout`:'Fais ta séance pour gagner une étoile ⭐';
+ $('pick').innerHTML=S.map((s,n)=>`<button aria-pressed="${n==sel}" data-n="${n}">${s.k}</button>`).join('');
+ $('list').innerHTML=S[sel].x.map(e=>`<li>${e.n}</li>`).join('');
+}
+$('pick').onclick=e=>{if(e.target.dataset.n){sel=+e.target.dataset.n;home()}};
+const show=id=>['home','play','end'].forEach(s=>$(s).hidden=s!=id);
+
+let ac;
+function beep(f){if(!sound||!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}
+function say(t){if(!sound||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';speechSynthesis.speak(u)}
+async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
+
+function build(){
+ const w=(e,phase,d)=>({...e,phase,d});
+ const out=WARM.map(e=>w(e,'Échauffement',30));
+ for(let r=1;r<=2;r++)S[sel].x.forEach((e,n)=>{
+  out.push({...e,phase:'Prépare-toi',d:15,rest:true},w(e,`Tour ${r}/2 · défi ${n+1}/6`,30))});
+ return out.concat(COOL.map(e=>w(e,'Retour au calme',30)));
+}
+function load(n){
+ i=n;if(i>=steps.length)return finish();
+ const s=steps[i];left=s.d;end=Date.now()+left*1000;
+ $('play').classList.toggle('rest',!!s.rest);
+ $('phase').textContent=s.phase;
+ $('name').textContent=(s.rest?'Repos… puis : ':'')+s.n;
+ $('tip').textContent=s.t;
+ const nx=steps.slice(i+1).find(x=>!x.rest);
+ $('next').textContent=s.rest?'Souffle et bois une gorgée.':nx?'Ensuite : '+nx.n:'Dernier exercice !';
+ say(s.rest?'Repos. Prochain exercice : '+s.n:s.n);beep(s.rest?440:880);draw();
+}
+function draw(){$('time').textContent=Math.ceil(left);
+ const before=steps.slice(0,i).reduce((a,s)=>a+s.d,0);
+ $('prog').style.width=(before+steps[i].d-left)/900*100+'%'}
+function tick(){
+ if(paused)return;const old=Math.ceil(left);left=Math.max(0,(end-Date.now())/1000);
+ const now=Math.ceil(left);if(now!=old&&now>0&&now<=3)beep(660);
+ if(left<=0)load(i+1);else draw();
+}
+function anim(t){
+ if(!$('play').hidden){const [a,b,ms]=A[steps[i].a];
+  const k=paused?0:(1-Math.cos(t/ms*Math.PI))/2;
+  const p=a.map((q,n)=>[q[0]+(b[n][0]-q[0])*k,q[1]+(b[n][1]-q[1])*k]);
+  const l=(...j)=>`<polyline points="${j.map(n=>p[n].join()).join(' ')}"/>`;
+  $('body').innerHTML=l(1,2)+l(1,3,4)+l(1,5,6)+l(2,7,8)+l(2,9,10)+`<circle cx="${p[0][0]}" cy="${p[0][1]}" r="15"/>`;
+  requestAnimationFrame(anim)}
+}
+function setPause(v){paused=v;if(!v)end=Date.now()+left*1000;$('pause').textContent=v?'▶ Reprendre':'⏸ Pause'}
+function stop(){clearInterval(timer);if(window.speechSynthesis)speechSynthesis.cancel();try{lock&&lock.release()}catch(e){}}
+let skipped=0;
+$('start').onclick=()=>{try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+ steps=build();skipped=0;show('play');setPause(false);load(0);clearInterval(timer);timer=setInterval(tick,200);requestAnimationFrame(anim);awake();scrollTo(0,0)};
+$('pause').onclick=()=>setPause(!paused);
+$('skip').onclick=()=>{skipped+=left;setPause(false);load(i+1)};
+$('quit').onclick=()=>{stop();show('home');home()};
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'🔊 Son activé':'🔇 Son coupé';if(!sound&&window.speechSynthesis)speechSynthesis.cancel()};
+$('back').onclick=()=>{show('home');home()};
+function finish(){
+ stop();show('end');
+ // une étoile seulement si la séance est faite en grande partie
+ if(skipped<=300){const k=key(new Date());if(!done.includes(k)){done.push(k);try{localStorage.setItem('sport-done',JSON.stringify(done))}catch(e){}}
+  $('endtxt').textContent='Séance terminée, tu gagnes l’étoile du jour ⭐';say('Bravo !')}
+ else $('endtxt').textContent='Tu as passé beaucoup d’exercices. Refais une séance pour gagner l’étoile !';
+}
+document.addEventListener('visibilitychange',()=>{if(!$('play').hidden){if(document.hidden)setPause(true);else awake()}});
+home();
+</script>
+</body>
+</html>
